@@ -1,0 +1,40 @@
+// Convert between conservative and primitive variables
+// Column storage: q[j + k*jmax + l*jmax*kmax + n*npts]
+// imode=0: conservative -> primitive (rho, u, v, w, T)
+// imode=1: primitive -> conservative (rho, rhou, rhov, rhow, E)
+@kernel void convertVariables(const int npts,
+                              const int nq,
+                              const double gamma,
+                              double* q,
+                              const int imode) {
+  for (int i = 0; i < npts; ++i; @tile(256, @outer, @inner)) {
+    const double ggm1 = gamma * (gamma - 1.0);
+
+    if (imode == 0) {
+      // Conservative to primitive
+      const double rho = q[i];
+      const double rinv = 1.0 / rho;
+      double u = q[i + npts] * rinv;
+      double v = q[i + 2*npts] * rinv;
+      double w = q[i + 3*npts] * rinv;
+      double usq = u*u + v*v + w*w;
+      double T = ggm1 * (q[i + 4*npts] * rinv - 0.5*usq);
+      q[i + npts]   = u;
+      q[i + 2*npts] = v;
+      q[i + 3*npts] = w;
+      q[i + 4*npts] = T;
+    } else {
+      // Primitive to conservative
+      const double rho = q[i];
+      double u = q[i + npts];
+      double v = q[i + 2*npts];
+      double w = q[i + 3*npts];
+      double T = q[i + 4*npts];
+      double usq = u*u + v*v + w*w;
+      q[i + npts]   = u * rho;
+      q[i + 2*npts] = v * rho;
+      q[i + 3*npts] = w * rho;
+      q[i + 4*npts] = T * rho / ggm1 + 0.5 * usq * rho;
+    }
+  }
+}

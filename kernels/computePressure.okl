@@ -1,0 +1,27 @@
+// Compute pressure and speed of sound from conservative variables
+// Column storage: q[j + k*jmax + l*jmax*kmax + n*npts]
+@kernel void computePressure(const int npts,
+                             const int nq,
+                             const double gamma,
+                             const double* q,
+                             double* pressure,
+                             double* spec,
+                             double* s) {
+  for (int i = 0; i < npts; ++i; @tile(256, @outer, @inner)) {
+    const double gm1 = gamma - 1.0;
+    const double rho  = q[i];
+    const double rhou = q[i + npts];
+    const double rhov = q[i + 2*npts];
+    const double rhow = q[i + 3*npts];
+    const double rhoE = q[i + 4*npts];
+
+    const double ruu = rhou*rhou + rhov*rhov + rhow*rhow;
+    const double p   = gm1 * (rhoE - 0.5 * ruu / rho);
+    pressure[i] = p;
+    spec[i]     = sqrt(gamma * p / rho);
+
+    // Zero out residual
+    for (int n = 0; n < 5; ++n)
+      s[i + n*npts] = 0.0;
+  }
+}

@@ -1,0 +1,4 @@
+&inputs
+fluxOrder=2,dissOrder=4,dissCoef=0.5,scheme='central',
+reconstruction='muscl',viscOrder=4,istor='column'
+/
